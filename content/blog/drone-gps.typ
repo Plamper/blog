@@ -10,4 +10,4 @@ Earlier this year I bought myself a BetaFPV Pavo 20 Pro II after seeing a lot of
 
 = Selecting the parts
 
-I went with a FlyFishRC M10 Mini GPS from AliExpress since it was fairly cheap and a lot of people online tend to recommend it. Also the listing I bought came with a small mount so I did not have to 3D print anything.
+I went with a FlyFishRC M10 Mini GPS from AliExpress since it was fairly cheap (12€) and a lot of people online tend to recommend it. Also the listing I bought came with a small mount so I did not have to 3D print anything.
