@@ -22,24 +22,30 @@
           text = ''
             usage() {
               cat <<'EOF'
-            Usage: prep-img [-w MAX_PX] [-q QUALITY] [-o OUT_DIR] [--png] <image>...
+            Usage: prep-img [-o OUT_DIR] [-w MAX_PX] [-q QUALITY] [--webp|--png] <image>...
 
-            Resize, auto-orient, convert to sRGB, strip all EXIF/GPS/XMP/IPTC metadata,
-            and encode images as WebP (or lossless PNG with --png).
+            Copy images into static/web-assets/images and strip all EXIF/GPS/XMP/IPTC
+            metadata losslessly (keeping Orientation and ICC_Profile) without re-encoding.
+            Tola automatically generates smaller responsive previews at build time while
+            the gallery displays the full-resolution original.
+
+            If -w, --webp, or --png is given (or the input is HEIC/HEIF), the image is
+            re-encoded via ImageMagick (auto-oriented, sRGB, metadata stripped).
 
             Options:
-              -w MAX_PX   Max width/height in pixels (default: 1600, never upscales)
-              -q QUALITY  WebP quality 1-100 (default: 82)
               -o OUT_DIR  Output directory (default: static/web-assets/images)
-              --png       Output lossless PNG instead of WebP (best for screenshots)
+              -w MAX_PX   Optional max width/height in pixels (triggers re-encode, never upscales)
+              -q QUALITY  Quality 1-100 when re-encoding (default: 92)
+              --webp      Re-encode as WebP
+              --png       Re-encode as lossless PNG
               -h, --help  Show this help
             EOF
             }
 
-            max_px=1600
-            quality=82
+            max_px=""
+            quality=92
             out_dir="static/web-assets/images"
-            ext="webp"
+            target_ext=""
 
             while [ "$#" -gt 0 ]; do
               case "$1" in
@@ -55,8 +61,12 @@
                   out_dir="$2"
                   shift 2
                   ;;
+                --webp)
+                  target_ext="webp"
+                  shift
+                  ;;
                 --png)
-                  ext="png"
+                  target_ext="png"
                   shift
                   ;;
                 -h|--help)
@@ -93,26 +103,46 @@
 
               base="$(basename "$src")"
               stem="''${base%.*}"
-              dest="$out_dir/$stem.$ext"
+              src_ext="''${base##*.}"
+              src_ext_lower="''${src_ext,,}"
 
-              if [ "$ext" = "png" ]; then
-                magick "$src" \
-                  -auto-orient \
-                  -colorspace sRGB \
-                  -strip \
-                  -resize "''${max_px}x''${max_px}>" \
-                  "$dest"
-              else
-                magick "$src" \
-                  -auto-orient \
-                  -colorspace sRGB \
-                  -strip \
-                  -resize "''${max_px}x''${max_px}>" \
-                  -quality "$quality" \
-                  "$dest"
+              ext="$target_ext"
+              reencode=false
+              if [ -n "$max_px" ] || [ -n "$target_ext" ]; then
+                reencode=true
               fi
 
+              # Browsers don't render HEIC/HEIF natively; convert to high-quality WebP.
+              if [ "$src_ext_lower" = "heic" ] || [ "$src_ext_lower" = "heif" ]; then
+                reencode=true
+                if [ -z "$ext" ]; then
+                  ext="webp"
+                fi
+              fi
+
+              if [ -z "$ext" ]; then
+                ext="$src_ext_lower"
+              fi
+
+              dest="$out_dir/$stem.$ext"
               src_size="$(numfmt --to=iec --suffix=B "$(stat -c%s "$src")")"
+
+              if [ "$reencode" = true ]; then
+                magick_args=(-auto-orient -colorspace sRGB -strip)
+                if [ -n "$max_px" ]; then
+                  magick_args+=(-resize "''${max_px}x''${max_px}>")
+                fi
+                if [ "$ext" != "png" ]; then
+                  magick_args+=(-quality "$quality")
+                fi
+                magick "$src" "''${magick_args[@]}" "$dest"
+              else
+                if [ "$(realpath "$src")" != "$(realpath -m "$dest")" ]; then
+                  cp "$src" "$dest"
+                fi
+                exiftool -q -q -all= -tagsFromFile @ -Orientation -ICC_Profile -overwrite_original "$dest"
+              fi
+
               dest_size="$(numfmt --to=iec --suffix=B "$(stat -c%s "$dest")")"
               echo "$src ($src_size) -> $dest ($dest_size)"
             done

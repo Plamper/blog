@@ -1,5 +1,6 @@
 #import "@tola/address:0.0.0": route-url
 #import "@tola/site:0.0.0": site
+#import "gallery.typ": post-gallery-script
 #import "layout.typ": site-layout
 #import "selection.typ": as-date, format-long-date
 
@@ -47,7 +48,10 @@
     author: authors,
     keywords: meta.tags,
     include-code: true,
-    scripts: html.script(post-title-script),
+    scripts: [
+      #html.script(post-title-script)
+      #html.script(post-gallery-script)
+    ],
   )[
     #html.a(class: "post-back", href: route-url("/blog/"))[← all posts]
 

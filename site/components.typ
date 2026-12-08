@@ -1,7 +1,50 @@
 // Reusable content components (replacing Zola shortcodes).
 
 #import "@tola/address:0.0.0": asset-url
-#import "@tola/image:0.0.0": image-metadata, image-srcset, resize-image
+#import "@tola/image:0.0.0": image-metadata, image-srcset
+
+#let _source-prefix = "/static/web-assets/"
+#let _asset-prefix = "/assets/"
+#let _images-dir = "images/"
+
+/// Normalize an image reference into a path relative to `static/web-assets/`.
+/// Accepts a bare filename (`"photo.webp"`), a published asset URL
+/// (`"/assets/images/photo.webp"`), or a source path (`"/static/web-assets/images/photo.webp"`).
+#let _normalize-web-asset-rel(src) = {
+  if src.starts-with(_source-prefix) {
+    src.slice(_source-prefix.len())
+  } else if src.starts-with("static/web-assets/") {
+    src.slice("static/web-assets/".len())
+  } else if src.starts-with(_asset-prefix) {
+    src.slice(_asset-prefix.len())
+  } else if src.starts-with("assets/") {
+    src.slice("assets/".len())
+  } else if src.starts-with("/images/") {
+    src.slice(1)
+  } else if src.starts-with("images/") {
+    src
+  } else if not src.starts-with("/") {
+    _images-dir + src
+  } else {
+    none
+  }
+}
+
+#let _to-asset-url(src) = {
+  if type(src) != str {
+    return asset-url(src)
+  }
+  let rel = _normalize-web-asset-rel(src)
+  asset-url(if rel != none { _asset-prefix + rel } else { src })
+}
+
+#let _to-source-path(src) = {
+  if type(src) != str {
+    return src
+  }
+  let rel = _normalize-web-asset-rel(src)
+  if rel != none { _source-prefix + rel } else { src }
+}
 
 #let _css-length(val) = if type(val) == int or type(val) == float {
   str(val) + "px"
@@ -38,9 +81,8 @@
     html.a(
       class: "image-link",
       href: full-url,
-      target: "_blank",
-      rel: ("noopener", "noreferrer"),
-      title: "Open full size",
+      title: "View in gallery",
+      aria-haspopup: "dialog",
     )[#img-el]
   } else {
     img-el
@@ -78,79 +120,62 @@
   ]
 }
 
-/// Display a static asset image inside a framed figure, with optional width, float, caption, and full-size link.
-#let img-box(asset-path, width: auto, alt: "", caption: none, link-full: true, float: none) = {
-  let href = asset-url(asset-path)
-  let figure-attrs = _figure-attrs(width: width, float: float)
-  let img-el = html.elem(
-    "img",
-    attrs: (
-      src: href,
-      alt: alt,
-      loading: "lazy",
-      decoding: "async",
-    ),
-  )
-  _render-figure(img-el, full-url: href, caption: caption, link-full: link-full, figure-attrs: figure-attrs)
+#let _is-passthrough-image(src) = {
+  if type(src) != str {
+    return false
+  }
+  let lower = lower(src)
+  lower.ends-with(".svg") or lower.ends-with(".gif")
 }
 
-/// Generate and display a resized WebP/PNG/JPEG derivative inside the same framed figure.
-/// Pass a root-relative source path (e.g. `"/static/web-assets/images/photo.webp"`) or `path("...")`.
-#let resized-img(
-  source,
-  width: none,
-  height: none,
-  op: "fit-width",
-  format: "webp",
-  quality: 85,
-  alt: "",
-  caption: none,
-  link-full: true,
-  float: none,
-) = {
-  let derived = resize-image(
-    source,
-    width: width,
-    height: height,
-    op: op,
-    format: format,
-    quality: quality,
-  )
-  let figure-attrs = _figure-attrs(
-    width: derived.width,
-    mobile-max-width: derived.width,
-    float: float,
-  )
-  let img-el = html.elem(
-    "img",
-    attrs: (
-      src: derived.url,
-      width: str(derived.width),
-      height: str(derived.height),
-      alt: alt,
-      loading: "lazy",
-      decoding: "async",
-    ),
-  )
-  _render-figure(img-el, full-url: derived.url, caption: caption, link-full: link-full, figure-attrs: figure-attrs)
+#let _resolve-format(src, format) = {
+  if format != auto {
+    return format
+  }
+  if type(src) == str and lower(src).ends-with(".png") {
+    "png"
+  } else {
+    "webp"
+  }
 }
 
-/// Generate responsive WebP/PNG/JPEG `srcset` derivatives via `@tola/image` inside a framed figure.
-/// Pass a root-relative source path (e.g. `"/static/web-assets/images/photo.webp"`) or `path("...")`.
+/// Display an image inside a framed figure with responsive `srcset` previews by default
+/// and a gallery link pointing to the full-size original asset.
+/// Accepts a filename (`"photo.webp"`), asset URL (`"/assets/images/photo.webp"`),
+/// source path (`"/static/web-assets/images/photo.webp"`), or `path("...")`.
+/// Pass `responsive: false` to serve the original static asset untouched (automatic for `.svg`/`.gif`).
 /// Use `float: "left"` or `float: "right"` (placed right before the paragraph) to reflow text around the image.
-#let responsive-img(
+#let img-box(
   source,
-  widths: (480, 720, 1360),
   width: auto,
+  widths: (480, 720, 1360),
   sizes: auto,
-  format: "webp",
+  format: auto,
   quality: 80,
+  responsive: true,
   alt: "",
   caption: none,
   link-full: true,
   float: none,
 ) = {
-  let meta = image-metadata(source)
+  if not responsive or _is-passthrough-image(source) {
+    let href = _to-asset-url(source)
+    let figure-attrs = _figure-attrs(width: width, float: float)
+    let img-el = html.elem(
+      "img",
+      attrs: (
+        src: href,
+        alt: alt,
+        loading: "lazy",
+        decoding: "async",
+      ),
+    )
+    return _render-figure(img-el, full-url: href, caption: caption, link-full: link-full, figure-attrs: figure-attrs)
+  }
+
+  let resolved-source = _to-source-path(source)
+  let resolved-format = _resolve-format(resolved-source, format)
+  let meta = image-metadata(resolved-source)
   let target-widths = if widths == auto {
     (meta.width,)
   } else {
@@ -164,9 +189,9 @@
     }
   }
   let derived = image-srcset(
-    source,
+    resolved-source,
     widths: target-widths,
-    format: format,
+    format: resolved-format,
     quality: quality,
   )
   let resolved-sizes = if sizes != auto {
@@ -203,7 +228,8 @@
     img-attrs.insert("sizes", resolved-sizes)
   }
   let img-el = html.elem("img", attrs: img-attrs)
-  _render-figure(img-el, full-url: derived.url, caption: caption, link-full: link-full, figure-attrs: figure-attrs)
+  let full-url = if type(source) == str { _to-asset-url(source) } else { derived.url }
+  _render-figure(img-el, full-url: full-url, caption: caption, link-full: link-full, figure-attrs: figure-attrs)
 }
 
 /// Explicitly stop text from wrapping around a preceding floated image.
