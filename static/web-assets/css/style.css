@@ -155,8 +155,51 @@ tbody td strong {
   margin: 0.35rem 0 1rem 1.5rem;
 }
 
+/* Align floated figures with the cap-height of the following paragraph after headings */
+.prose h2 + .image-box--left,
+.prose h2 + .image-box--right {
+  margin-top: 0.55rem;
+}
+
+.prose h3 + .image-box--left,
+.prose h3 + .image-box--right {
+  margin-top: 0.8rem;
+}
+
+.prose h4 + .image-box--left,
+.prose h4 + .image-box--right {
+  margin-top: 1.05rem;
+}
+
 .img-clear {
   clear: both;
+}
+
+/* ── Side-by-side grid ────────────────────────────────── */
+.side-by-side {
+  display: grid;
+  grid-template-columns: var(--sbs-cols, minmax(0, 1fr) minmax(0, 240px));
+  gap: 1.5rem;
+  align-items: var(--sbs-align, start);
+  margin: 1.5rem 0;
+  clear: both;
+}
+
+.side-by-side-col {
+  min-width: 0;
+}
+
+.side-by-side-col > :first-child {
+  margin-top: 0;
+}
+
+.side-by-side-col > :last-child {
+  margin-bottom: 0;
+}
+
+.side-by-side-col .image-box {
+  margin-top: 0;
+  margin-bottom: 0;
 }
 
 @media (max-width: 600px) {
@@ -165,6 +208,19 @@ tbody td strong {
     float: none;
     margin: 1.75rem auto;
     max-width: min(100%, var(--img-mobile-max-w, 100%));
+  }
+
+  .prose h2 + .image-box--left,
+  .prose h2 + .image-box--right,
+  .prose h3 + .image-box--left,
+  .prose h3 + .image-box--right,
+  .prose h4 + .image-box--left,
+  .prose h4 + .image-box--right {
+    margin-top: 1.75rem;
+  }
+
+  .side-by-side {
+    grid-template-columns: 1fr;
   }
 }
 
@@ -387,8 +443,6 @@ hr {
 .prose h3,
 .prose h4,
 .prose hr,
-.prose .code-block,
-.prose pre,
 .prose .table-card,
 .prose .video-wrapper {
   clear: both;

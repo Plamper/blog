@@ -1,5 +1,5 @@
 #import "@tola/source:0.0.0": tola-meta
-#import "/site/components.typ": img-box, table-wrap
+#import "/site/components.typ": img-box, side-by-side, table-wrap
 
 #tola-meta((
   title: "How to setup an email server using nixos on oracle cloud",
@@ -213,27 +213,32 @@ SNM also ships with a convenient backup solution:
 
 Since my nextcloud uses oidc for login, nextcloud doesn't know the users password and therefore autoprovisioning won't work without a master password.
 
-```nix
-{
-  services.dovecot2.extraConfig = ''
-    auth_master_user_separator = *
-    passdb {
-      driver = passwd-file
-      args = /pathToPasswordFile
-      master = yes
-      pass = yes
+#side-by-side(
+  right-width: 225,
+  [
+    ```nix
+    {
+      services.dovecot2.extraConfig = ''
+        auth_master_user_separator = *
+        passdb {
+          driver = passwd-file
+          args = /pathToPasswordFile
+          master = yes
+          pass = yes
+        }
+      '';
     }
-  '';
-}
-```
+    ```
 
-And then if you did everything right you can provision your domain in nextcloud under groupware like so:
-
-#img-box(
-  "/assets/images/nextcloud_settings.png",
-  width: 440,
-  alt: "Nextcloud groupware mail settings",
-  caption: "Nextcloud Groupware mail settings",
+    And then if you did everything right you can provision your domain in nextcloud under groupware like shown in @nextcloud-settings.
+  ],
+  [
+    #img-box(
+      "/assets/images/nextcloud_settings.png",
+      alt: "Nextcloud groupware mail settings",
+      caption: "Nextcloud Groupware mail settings",
+    ) <nextcloud-settings>
+  ],
 )
 
 = Conclusion

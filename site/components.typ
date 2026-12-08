@@ -209,6 +209,29 @@
 /// Explicitly stop text from wrapping around a preceding floated image.
 #let img-clear() = html.div(class: "img-clear")[]
 
+/// Place two blocks side by side in a CSS grid on desktop (stacking on mobile).
+/// Great for pairing a tall image with a code block so their edges align cleanly.
+#let side-by-side(
+  left,
+  right,
+  right-width: 240,
+  cols: auto,
+  align: "start",
+) = {
+  let grid-cols = if cols != auto {
+    cols
+  } else {
+    "minmax(0, 1fr) minmax(0, " + _css-length(right-width) + ")"
+  }
+  html.div(
+    class: "side-by-side",
+    style: "--sbs-cols: " + grid-cols + "; --sbs-align: " + align + ";",
+  )[
+    #html.div(class: "side-by-side-col")[#left]
+    #html.div(class: "side-by-side-col")[#right]
+  ]
+}
+
 /// Framed, horizontally scrollable monospace table card with an optional header caption.
 #let table-wrap(caption: none, body) = html.elem("figure", attrs: (class: "table-card"))[
   #if caption != none {
