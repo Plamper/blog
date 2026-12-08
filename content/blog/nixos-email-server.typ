@@ -238,7 +238,7 @@ And then if you did everything right you can provision your domain in nextcloud 
 
 = Conclusion
 
-If you have done everything correctly you should have your own mailserver that doesn't end up in the spam folder. I especially enjoy finally being able to use sieve for automatically sorting my mail. You can find the final cleaned up configuration #link("https://github.com/Plamper/nix-nas/blob/main/hosts/cloudnix/mailserver.nix")[here].
+If you have done everything correctly you should have your own mailserver that doesn't end up in the spam folder. I especially enjoy finally being able to use sieve for automatically sorting my mail. You can find the final cleaned up configuration #link("https://github.com/Plamper/nix-nas/blob/main/hosts/mailnix/mailserver.nix")[here].
 
 
 = Edit 22.11.2026
