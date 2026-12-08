@@ -131,10 +131,39 @@ tbody td strong {
 /* ── Image box ────────────────────────────────────────── */
 .image-box {
   margin: 1.75rem auto;
+  max-width: min(100%, var(--img-max-w, 100%));
   background: var(--bg-code);
   border: 1px solid var(--border);
   border-radius: 8px;
   overflow: hidden;
+}
+
+.image-box--left,
+.image-box--right {
+  max-width: min(100%, var(--img-max-w, 260px));
+}
+
+.image-box--left {
+  float: left;
+  margin: 0.35rem 1.5rem 1rem 0;
+}
+
+.image-box--right {
+  float: right;
+  margin: 0.35rem 0 1rem 1.5rem;
+}
+
+.img-clear {
+  clear: both;
+}
+
+@media (max-width: 600px) {
+  .image-box--left,
+  .image-box--right {
+    float: none;
+    margin: 1.75rem auto;
+    max-width: min(100%, var(--img-mobile-max-w, 100%));
+  }
 }
 
 .image-frame {
@@ -338,9 +367,22 @@ hr {
 
 /* ── Prose ────────────────────────────────────────────── */
 .prose {
+  display: flow-root;
   font-size: 1rem;
   color: var(--fg);
   line-height: 1.8;
+}
+
+.prose h1,
+.prose h2,
+.prose h3,
+.prose h4,
+.prose hr,
+.prose .code-block,
+.prose pre,
+.prose .table-card,
+.prose .video-wrapper {
+  clear: both;
 }
 
 .prose p {

@@ -1,0 +1,77 @@
+#!/usr/bin/env bash
+set -euo pipefail
+
+# Block commits containing images with EXIF, GPS, XMP, or IPTC metadata.
+
+mapfile -d '' -t staged_files < <(git diff --cached --name-only --diff-filter=ACM -z)
+
+if [ "${#staged_files[@]}" -eq 0 ]; then
+  exit 0
+fi
+
+image_files=()
+for file in "${staged_files[@]}"; do
+  case "${file,,}" in
+    *.jpg|*.jpeg|*.png|*.webp|*.avif|*.jxl|*.heic|*.heif|*.tif|*.tiff|*.gif)
+      image_files+=("$file")
+      ;;
+  esac
+done
+
+if [ "${#image_files[@]}" -eq 0 ]; then
+  exit 0
+fi
+
+if ! command -v exiftool >/dev/null 2>&1; then
+  echo "pre-commit: exiftool not found in PATH." >&2
+  echo "Enter the Nix dev shell (direnv allow / nix develop) or bypass with --no-verify." >&2
+  exit 1
+fi
+
+failed=0
+for file in "${image_files[@]}"; do
+  # Inspect the staged blob (not the working tree) for sensitive metadata.
+  # Benign display/structural tags (Orientation, ColorSpace, resolution boilerplate) are allowed.
+  findings="$(
+    git show ":$file" | exiftool -G1 -s \
+      -GPS:all \
+      -EXIF:all \
+      -XMP:all \
+      -IPTC:all \
+      -PNG:Software \
+      -PNG:Author \
+      -PNG:Comment \
+      -PNG:CreationTime \
+      -PNG:Source \
+      --EXIF:Orientation \
+      --EXIF:ColorSpace \
+      --EXIF:ExifImageWidth \
+      --EXIF:ExifImageHeight \
+      --EXIF:YCbCrPositioning \
+      --EXIF:XResolution \
+      --EXIF:YResolution \
+      --EXIF:ResolutionUnit \
+      --EXIF:ExifVersion \
+      --EXIF:FlashpixVersion \
+      --EXIF:ComponentsConfiguration \
+      - 2>/dev/null || true
+  )"
+
+  if [ -n "$findings" ]; then
+    echo "pre-commit: metadata detected in staged image: $file" >&2
+    printf '%s\n' "$findings" | sed 's/^/  /' >&2
+    failed=1
+  fi
+done
+
+if [ "$failed" -ne 0 ]; then
+  cat >&2 <<'EOF'
+
+Commit blocked to prevent leaking EXIF/GPS metadata into git history.
+Strip metadata before committing, for example:
+  prep-img <source-image>
+  # or in-place without re-encoding:
+  exiftool -all= -tagsFromFile @ -Orientation -ICC_Profile -overwrite_original <file>
+EOF
+  exit 1
+fi
