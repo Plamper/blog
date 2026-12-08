@@ -45,10 +45,35 @@
   } else {
     img-el
   }
-  html.elem("figure", attrs: figure-attrs)[
-    #html.div(class: "image-frame")[#media]
-    #if caption != none {
-      html.elem("figcaption", attrs: (class: "image-caption"))[#caption]
+  figure(
+    kind: "image-box",
+    supplement: [Image],
+    numbering: "1",
+    caption: if caption != none { caption },
+    {
+      metadata(figure-attrs)
+      html.div(class: "image-frame")[#media]
+    },
+  )
+}
+
+/// Show-rule handler that renders image-box `figure` elements to framed HTML `<figure>` tags
+/// while keeping Typst `<label>` / `@ref` cross-referencing working.
+#let render-image-figure(it) = context {
+  let children = it.body.children
+  let attrs = children.find(c => c.func() == metadata).value
+  let frame = children.filter(c => c.func() != metadata).join()
+  let num = it.counter.display(it.numbering)
+  let fig-label = it.at("label", default: none)
+  if fig-label != none {
+    attrs.insert("id", str(fig-label))
+  }
+  html.elem("figure", attrs: attrs)[
+    #frame
+    #if it.caption != none {
+      html.elem("figcaption", attrs: (class: "image-caption"))[
+        #html.span(class: "image-figure-num")[#it.supplement #num:] #it.caption.body
+      ]
     }
   ]
 }

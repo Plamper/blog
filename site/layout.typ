@@ -1,6 +1,7 @@
 #import "@tola/address:0.0.0": asset-url, output-url, route-url
 #import "@tola/code:0.0.0": code-stylesheet, render-code
 #import "@tola/site:0.0.0": site
+#import "components.typ": render-image-figure
 #import "seo.typ": head-entries
 
 /// Path to the bundled Kanagawa Dragon syntax theme.
@@ -134,6 +135,8 @@ document.addEventListener("DOMContentLoaded", () => {
   )[
     #set raw(theme: kanagawa-dragon)
     #show raw: render-code
+    #counter(figure.where(kind: "image-box")).update(0)
+    #show figure.where(kind: "image-box"): render-image-figure
     #html.html(lang: site.language.tag)[
       #html.head[
         #for entry in head-entries(title, description: description) { entry }
@@ -141,7 +144,7 @@ document.addEventListener("DOMContentLoaded", () => {
         #html.link(rel: "preconnect", href: "https://fonts.gstatic.com", crossorigin: "anonymous")
         #html.link(
           rel: "stylesheet",
-          href: "https://fonts.googleapis.com/css2?family=Alegreya:ital,wght@0,400;0,500;1,400&family=Inconsolata:wght@400;500&display=swap",
+          href: "https://fonts.googleapis.com/css2?family=Alegreya:ital,wght@0,400;0,500;1,400&family=Alegreya+Sans:ital,wght@0,400;0,500;1,400&family=Inconsolata:wght@400;500&display=swap",
         )
         #if include-code { code-stylesheet() }
         #html.link(rel: "stylesheet", href: asset-url("/assets/css/style.css"))

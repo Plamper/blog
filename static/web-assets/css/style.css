@@ -19,6 +19,7 @@
   --ok:            #87a987; /* dragonGreen */
 
   --font-sans: "Alegreya", system-ui, sans-serif;
+  --font-ui:   "Alegreya Sans", system-ui, sans-serif;
   --font-mono: "Inconsolata", "Fira Code", monospace;
   --max-w:     680px;
 
@@ -69,8 +70,8 @@ a:hover {
   padding: 6px 14px;
   background: var(--bg-hover);
   border-bottom: 1px solid var(--border-subtle);
-  font-family: var(--font-mono);
-  font-size: 0.68rem;
+  font-family: var(--font-ui);
+  font-size: 0.78rem;
   letter-spacing: 0.04em;
   color: var(--fg-faint);
 }
@@ -84,21 +85,22 @@ table {
   border-collapse: collapse;
   width: 100%;
   margin: 1.5rem 0;
-  font-size: 0.85rem;
+  font-family: var(--font-ui);
+  font-size: 0.88rem;
   line-height: 1.5;
 }
 
 .table-card table {
   margin: 0;
-  font-family: var(--font-mono);
-  font-size: 0.74rem;
+  font-family: var(--font-ui);
+  font-size: 0.85rem;
 }
 
 thead th {
   background: var(--bg-hover);
   color: var(--fg-faint);
   font-weight: 500;
-  font-size: 0.68rem;
+  font-size: 0.76rem;
   letter-spacing: 0.05em;
   text-transform: uppercase;
   text-align: left;
@@ -194,11 +196,16 @@ tbody td strong {
   padding: 0.55rem 0.9rem;
   background: var(--bg-hover);
   border-top: 1px solid var(--border-subtle);
-  font-family: var(--font-mono);
-  font-size: 0.7rem;
+  font-family: var(--font-ui);
+  font-size: 0.82rem;
   line-height: 1.45;
   color: var(--fg-muted);
   text-align: center;
+}
+
+.image-figure-num {
+  color: var(--fg-faint);
+  font-weight: 500;
 }
 
 /* ── Layout ───────────────────────────────────────────── */
@@ -349,13 +356,15 @@ hr {
 
 .post-meta {
   margin-top: 0.6rem;
-  font-size: 0.82rem;
+  font-family: var(--font-ui);
+  font-size: 0.85rem;
   color: var(--fg-faint);
 }
 
 .post-back {
   display: inline-block;
-  font-size: 0.82rem;
+  font-family: var(--font-ui);
+  font-size: 0.85rem;
   color: var(--fg-muted);
   text-decoration: none;
   margin-bottom: 2.5rem;
@@ -544,7 +553,8 @@ hr {
   margin-top: 5rem;
   padding-top: 2rem;
   border-top: 1px solid var(--border);
-  font-size: 0.8rem;
+  font-family: var(--font-ui);
+  font-size: 0.82rem;
   color: var(--fg-faint);
 }
 

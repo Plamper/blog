@@ -1,5 +1,5 @@
 #import "@tola/source:0.0.0": tola-meta
-#import "/site/components.typ": img-box, table-wrap
+#import "/site/components.typ": img-box, table-wrap, responsive-img
 
 #tola-meta((
   title: "A Guide on how NOT to solder a GPS to a drone",
@@ -10,4 +10,16 @@ Earlier this year I bought myself a BetaFPV Pavo 20 Pro II after seeing a lot of
 
 = Selecting the parts
 
-I went with a FlyFishRC M10 Mini GPS from AliExpress since it was fairly cheap (12€) and a lot of people online tend to recommend it. Also the listing I bought came with a small mount so I did not have to 3D print anything.
+#responsive-img(
+  "/static/web-assets/images/gps-module.webp",
+  width: 240,
+  float: "right",
+  alt: "FlyFishRC M10 Mini GPS with soldered cables",
+  caption: "FlyFishRC M10 Mini GPS",
+) <gps-module>
+
+I went with a FlyFishRC M10 Mini GPS from AliExpress since it was fairly cheap (12€) and a lot of people online tend to recommend it. Also, the listing I bought came with a small mount so I did not have to 3D print anything.
+
+As you can see in @gps-module my soldering skills aren't the best. I think I used way too much flux but in the end the measured resistance on the module using a voltmeter was fine.
+
+= Soldering attempt \#1
