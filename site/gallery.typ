@@ -1,24 +1,70 @@
-/// Interactive image gallery wheel (lightbox carousel) for blog posts.
+/// Interactive media gallery wheel (lightbox carousel) for blog posts.
 #let post-gallery-script = ```js
 (() => {
   const postBody = document.getElementById("post-body");
   if (!postBody) return;
 
+  const expandIcon =
+    '<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polyline points="15 3 21 3 21 9"/><polyline points="9 21 3 21 3 15"/><line x1="21" y1="3" x2="14" y2="10"/><line x1="3" y1="21" x2="10" y2="14"/></svg>';
+  const playBadgeIcon =
+    '<svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><polygon points="7 4 20 12 7 20 7 4"/></svg>';
+
   const items = [];
-  postBody.querySelectorAll("img").forEach((img) => {
-    const link = img.closest("a");
+  postBody.querySelectorAll("img, figure.video-box video").forEach((el) => {
+    if (el.tagName === "VIDEO") {
+      const figure = el.closest("figure.video-box");
+      if (figure && figure.dataset.gallery === "false") return;
+
+      const sources = Array.from(el.querySelectorAll("source"))
+        .map((s) => ({
+          src: s.getAttribute("src") || "",
+          type: s.getAttribute("type") || "",
+        }))
+        .filter((s) => s.src);
+      const directSrc = el.getAttribute("src") || "";
+      const primarySrc = (sources[0] && sources[0].src) || directSrc || el.currentSrc || "";
+      if (!primarySrc) return;
+
+      const frame = el.closest(".video-frame") || figure;
+      const captionEl = figure ? figure.querySelector("figcaption") : null;
+      const trigger = document.createElement("button");
+      trigger.type = "button";
+      trigger.className = "video-gallery-btn";
+      trigger.setAttribute("aria-label", "View in gallery");
+      trigger.title = "View in gallery";
+      trigger.setAttribute("aria-haspopup", "dialog");
+      trigger.innerHTML = expandIcon;
+      if (frame) {
+        frame.appendChild(trigger);
+      }
+
+      items.push({
+        kind: "video",
+        videoEl: el,
+        trigger,
+        src: primarySrc,
+        sources,
+        poster: el.getAttribute("poster") || "",
+        alt: el.getAttribute("aria-label") || (captionEl ? captionEl.textContent.trim() : ""),
+        captionEl,
+      });
+      return;
+    }
+
+    const link = el.closest("a");
     if (link && !link.classList.contains("image-link")) return;
-    const figure = img.closest("figure.image-box");
+    const figure = el.closest("figure.image-box");
     if (figure && !link) return;
 
-    const trigger = link || img;
+    const trigger = link || el;
     const captionEl = figure ? figure.querySelector("figcaption") : null;
     items.push({
+      kind: "image",
       trigger,
-      src: (link && link.getAttribute("href")) || img.currentSrc || img.src,
-      thumbSrc: img.getAttribute("src") || img.src,
-      thumbSrcset: img.getAttribute("srcset") || "",
-      alt: img.getAttribute("alt") || "",
+      src: (link && link.getAttribute("href")) || el.currentSrc || el.src,
+      thumbSrc: el.getAttribute("src") || el.src,
+      thumbSrcset: el.getAttribute("srcset") || "",
+      alt: el.getAttribute("alt") || "",
       captionEl,
     });
   });
@@ -41,38 +87,118 @@
   let shell = null;
   let stage = null;
   let mainImg = null;
+  let mainVideo = null;
   let captionBox = null;
   let counterEl = null;
   let rawLink = null;
   let closeBtn = null;
   let thumbButtons = [];
   let currentIndex = 0;
+  let videoLoadToken = 0;
   let wheelLockUntil = 0;
   let touchStartX = null;
   let touchStartY = null;
   const preloaded = new Set();
 
+  function pauseInlineVideos() {
+    items.forEach((item) => {
+      if (item.kind === "video" && item.videoEl && !item.videoEl.paused) {
+        item.videoEl.pause();
+      }
+    });
+  }
+
+  function resetGalleryVideo() {
+    videoLoadToken++;
+    if (!mainVideo) return;
+    if (!mainVideo.paused) {
+      mainVideo.pause();
+    }
+    mainVideo.replaceChildren();
+    mainVideo.removeAttribute("src");
+    mainVideo.removeAttribute("poster");
+    mainVideo.load();
+  }
+
   function preload(idx) {
     if (items.length <= 1) return;
     const item = items[(idx + items.length) % items.length];
-    if (!item || preloaded.has(item.src)) return;
-    preloaded.add(item.src);
+    if (!item) return;
+    const url = item.kind === "video" ? item.poster : item.src;
+    if (!url || preloaded.has(url)) return;
+    preloaded.add(url);
     const img = new Image();
-    img.src = item.src;
+    img.src = url;
   }
 
-  function show(index, direction) {
+  function show(index, direction, resumeTime) {
     const target = ((index % items.length) + items.length) % items.length;
     currentIndex = target;
     const item = items[target];
 
     mainImg.classList.remove("gallery-slide-next", "gallery-slide-prev");
-    mainImg.src = item.src;
-    mainImg.alt = item.alt;
+    mainVideo.classList.remove("gallery-slide-next", "gallery-slide-prev");
+
+    let activeMedia;
+    if (item.kind === "video") {
+      mainImg.hidden = true;
+      mainVideo.hidden = false;
+      if (!mainVideo.paused) {
+        mainVideo.pause();
+      }
+      mainVideo.replaceChildren();
+      mainVideo.removeAttribute("src");
+      if (item.poster) {
+        mainVideo.poster = item.poster;
+      } else {
+        mainVideo.removeAttribute("poster");
+      }
+      if (item.sources.length > 0) {
+        item.sources.forEach((srcEntry) => {
+          const sourceEl = document.createElement("source");
+          sourceEl.src = srcEntry.src;
+          if (srcEntry.type) {
+            sourceEl.type = srcEntry.type;
+          }
+          mainVideo.appendChild(sourceEl);
+        });
+      } else {
+        mainVideo.src = item.src;
+      }
+      mainVideo.load();
+      const token = ++videoLoadToken;
+      if (typeof resumeTime === "number" && resumeTime > 0) {
+        mainVideo.addEventListener(
+          "loadedmetadata",
+          () => {
+            if (
+              token === videoLoadToken &&
+              Number.isFinite(mainVideo.duration) &&
+              resumeTime < mainVideo.duration
+            ) {
+              mainVideo.currentTime = resumeTime;
+            }
+          },
+          { once: true }
+        );
+      }
+      activeMedia = mainVideo;
+      rawLink.setAttribute("aria-label", "Open original video");
+      rawLink.title = "Open original video";
+    } else {
+      resetGalleryVideo();
+      mainVideo.hidden = true;
+      mainImg.hidden = false;
+      mainImg.src = item.src;
+      mainImg.alt = item.alt;
+      activeMedia = mainImg;
+      rawLink.setAttribute("aria-label", "Open original image");
+      rawLink.title = "Open original image";
+    }
 
     if (direction && !reducedMotion()) {
-      void mainImg.offsetWidth;
-      mainImg.classList.add(
+      void activeMedia.offsetWidth;
+      activeMedia.classList.add(
         direction > 0 ? "gallery-slide-next" : "gallery-slide-prev"
       );
     }
@@ -121,7 +247,7 @@
 
     dialog = document.createElement("dialog");
     dialog.className = "gallery-dialog";
-    dialog.setAttribute("aria-label", "Image gallery");
+    dialog.setAttribute("aria-label", "Media gallery");
     dialog.dataset.single = items.length <= 1 ? "true" : "false";
 
     shell = document.createElement("div");
@@ -141,8 +267,8 @@
     rawLink.className = "gallery-btn gallery-open-raw";
     rawLink.target = "_blank";
     rawLink.rel = "noopener noreferrer";
-    rawLink.setAttribute("aria-label", "Open original image");
-    rawLink.title = "Open original image";
+    rawLink.setAttribute("aria-label", "Open original media");
+    rawLink.title = "Open original media";
     rawLink.innerHTML = openRawIcon;
 
     closeBtn = document.createElement("button");
@@ -162,7 +288,7 @@
     const prevBtn = document.createElement("button");
     prevBtn.type = "button";
     prevBtn.className = "gallery-nav gallery-prev";
-    prevBtn.setAttribute("aria-label", "Previous image");
+    prevBtn.setAttribute("aria-label", "Previous item");
     prevBtn.title = "Previous";
     prevBtn.innerHTML = prevIcon;
     prevBtn.addEventListener("click", () => step(-1));
@@ -177,16 +303,23 @@
     mainImg.className = "gallery-img";
     mainImg.alt = "";
 
+    mainVideo = document.createElement("video");
+    mainVideo.className = "gallery-video";
+    mainVideo.controls = true;
+    mainVideo.playsInline = true;
+    mainVideo.preload = "metadata";
+    mainVideo.hidden = true;
+
     captionBox = document.createElement("figcaption");
     captionBox.className = "gallery-caption";
 
-    media.appendChild(mainImg);
+    media.append(mainImg, mainVideo);
     figure.append(media, captionBox);
 
     const nextBtn = document.createElement("button");
     nextBtn.type = "button";
     nextBtn.className = "gallery-nav gallery-next";
-    nextBtn.setAttribute("aria-label", "Next image");
+    nextBtn.setAttribute("aria-label", "Next item");
     nextBtn.title = "Next";
     nextBtn.innerHTML = nextIcon;
     nextBtn.addEventListener("click", () => step(1));
@@ -196,27 +329,45 @@
     const wheel = document.createElement("div");
     wheel.className = "gallery-wheel";
     wheel.setAttribute("role", "tablist");
-    wheel.setAttribute("aria-label", "Post images");
+    wheel.setAttribute("aria-label", "Post media");
 
     thumbButtons = items.map((item, idx) => {
       const btn = document.createElement("button");
       btn.type = "button";
-      btn.className = "gallery-thumb";
+      btn.className =
+        item.kind === "video" ? "gallery-thumb gallery-thumb--video" : "gallery-thumb";
       btn.setAttribute("role", "tab");
-      btn.setAttribute("aria-label", `Image ${idx + 1}${item.alt ? `: ${item.alt}` : ""}`);
+      const labelKind = item.kind === "video" ? "Video" : "Image";
+      btn.setAttribute("aria-label", `${labelKind} ${idx + 1}${item.alt ? `: ${item.alt}` : ""}`);
       btn.setAttribute("aria-selected", "false");
 
-      const thumbImg = document.createElement("img");
-      thumbImg.src = item.thumbSrc;
-      if (item.thumbSrcset) {
-        thumbImg.srcset = item.thumbSrcset;
-        thumbImg.sizes = "72px";
+      if (item.kind === "video") {
+        if (item.poster) {
+          const thumbImg = document.createElement("img");
+          thumbImg.src = item.poster;
+          thumbImg.alt = "";
+          thumbImg.loading = "lazy";
+          thumbImg.decoding = "async";
+          btn.appendChild(thumbImg);
+        }
+        const badge = document.createElement("span");
+        badge.className = "gallery-thumb-badge";
+        badge.setAttribute("aria-hidden", "true");
+        badge.innerHTML = playBadgeIcon;
+        btn.appendChild(badge);
+      } else {
+        const thumbImg = document.createElement("img");
+        thumbImg.src = item.thumbSrc;
+        if (item.thumbSrcset) {
+          thumbImg.srcset = item.thumbSrcset;
+          thumbImg.sizes = "72px";
+        }
+        thumbImg.alt = "";
+        thumbImg.loading = "lazy";
+        thumbImg.decoding = "async";
+        btn.appendChild(thumbImg);
       }
-      thumbImg.alt = "";
-      thumbImg.loading = "lazy";
-      thumbImg.decoding = "async";
 
-      btn.appendChild(thumbImg);
       btn.addEventListener("click", () => {
         if (idx === currentIndex) return;
         show(idx, idx > currentIndex ? 1 : -1);
@@ -244,6 +395,7 @@
 
     dialog.addEventListener("keydown", (e) => {
       if (items.length <= 1) return;
+      if (e.target === mainVideo && !mainVideo.paused) return;
       if (e.key === "ArrowRight" || e.key === "ArrowDown") {
         e.preventDefault();
         step(1);
@@ -304,6 +456,7 @@
     );
 
     dialog.addEventListener("close", () => {
+      resetGalleryVideo();
       document.documentElement.classList.remove("gallery-open");
       const target = items[currentIndex] && items[currentIndex].trigger;
       if (target && typeof target.focus === "function") {
@@ -314,16 +467,20 @@
 
   function open(index) {
     ensureDialog();
+    const item = items[index];
+    const resumeTime =
+      item && item.kind === "video" && item.videoEl ? item.videoEl.currentTime : 0;
+    pauseInlineVideos();
     document.documentElement.classList.add("gallery-open");
     if (!dialog.open) {
       dialog.showModal();
     }
-    show(index, 0);
+    show(index, 0, resumeTime);
     closeBtn.focus({ preventScroll: true });
   }
 
   items.forEach((item, idx) => {
-    if (item.trigger.tagName !== "A") {
+    if (item.trigger.tagName !== "A" && item.trigger.tagName !== "BUTTON") {
       item.trigger.classList.add("image-gallery-trigger");
       item.trigger.tabIndex = 0;
       item.trigger.setAttribute("role", "button");

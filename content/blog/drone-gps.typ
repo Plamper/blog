@@ -1,5 +1,5 @@
 #import "@tola/source:0.0.0": tola-meta
-#import "/site/components.typ": img-box, side-by-side, table-wrap
+#import "/site/components.typ": img-box, side-by-side, table-wrap, video-box
 
 #tola-meta((
   title: "A Guide on how NOT to solder a GPS to a drone",
@@ -43,5 +43,11 @@ As you can see in @gps-module my soldering skills aren't the best. I think I use
       caption: "First soldering attempt",
     ) <first-solder>
   ],
+)
+
+#video-box(
+  "https://media.plamper.org/DJI_0017_vp9.webm",
+  poster: "https://media.plamper.org/DJI_0017_poster.webp",
+  caption: [A quick flight test with the new GPS, I censored the top left coordinates to not dox myself (excuse my bad flying skills)],
 )
 

@@ -137,6 +137,8 @@ document.addEventListener("DOMContentLoaded", () => {
     #show raw: render-code
     #counter(figure.where(kind: "image-box")).update(0)
     #show figure.where(kind: "image-box"): render-image-figure
+    #counter(figure.where(kind: "video-box")).update(0)
+    #show figure.where(kind: "video-box"): render-image-figure
     #html.html(lang: site.language.tag)[
       #html.head[
         #for entry in head-entries(title, description: description) { entry }

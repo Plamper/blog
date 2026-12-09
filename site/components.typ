@@ -52,22 +52,28 @@
   str(val)
 }
 
-#let _figure-attrs(width: auto, mobile-max-width: none, float: none) = {
+#let _figure-attrs(
+  width: auto,
+  mobile-max-width: none,
+  float: none,
+  base-class: "image-box",
+  var-prefix: "img",
+) = {
   let cls = if float == none {
-    "image-box"
+    base-class
   } else if float == "left" {
-    "image-box image-box--left"
+    base-class + " " + base-class + "--left"
   } else if float == "right" {
-    "image-box image-box--right"
+    base-class + " " + base-class + "--right"
   } else {
     panic("float must be none, \"left\", or \"right\"")
   }
   let styles = ()
   if width != auto and width != none {
-    styles.push("--img-max-w: " + _css-length(width) + ";")
+    styles.push("--" + var-prefix + "-max-w: " + _css-length(width) + ";")
   }
   if mobile-max-width != none {
-    styles.push("--img-mobile-max-w: " + _css-length(mobile-max-width) + ";")
+    styles.push("--" + var-prefix + "-mobile-max-w: " + _css-length(mobile-max-width) + ";")
   }
   let attrs = (class: cls)
   if styles.len() > 0 {
@@ -279,3 +285,102 @@
     ),
   )
 ]
+
+#let _media-origin = "https://media.plamper.org/"
+
+#let _to-media-url(src) = {
+  if type(src) != str {
+    return src
+  }
+  if src.starts-with("https://") or src.starts-with("http://") or src.starts-with("/") {
+    src
+  } else {
+    _media-origin + src
+  }
+}
+
+#let _video-mime-type(src) = {
+  let clean = lower(src).split("?").first().split("#").first()
+  if clean.ends-with(".webm") {
+    "video/webm"
+  } else if clean.ends-with(".mp4") or clean.ends-with(".m4v") {
+    "video/mp4"
+  } else if clean.ends-with(".mov") {
+    "video/quicktime"
+  } else if clean.ends-with(".ogv") or clean.ends-with(".ogg") {
+    "video/ogg"
+  } else {
+    none
+  }
+}
+
+/// Display a self-hosted HTML5 `<video>` inside a framed figure matching `img-box`.
+/// `source` accepts a URL or bare filename (resolved against `https://media.plamper.org/`),
+/// or an array of URLs / `(src: ..., type: ...)` dictionaries for multi-format fallbacks.
+#let video-box(
+  source,
+  poster: none,
+  media-type: auto,
+  preload: "metadata",
+  controls: true,
+  playsinline: true,
+  autoplay: false,
+  loop: false,
+  muted: false,
+  width: auto,
+  float: none,
+  caption: none,
+  gallery: true,
+) = {
+  let entries = if type(source) == array { source } else { (source,) }
+  let source-els = entries.map(entry => {
+    let raw-src = if type(entry) == dictionary { entry.src } else { entry }
+    let resolved-src = _to-media-url(raw-src)
+    let mime = if type(entry) == dictionary and "type" in entry {
+      entry.type
+    } else if media-type != auto {
+      media-type
+    } else {
+      _video-mime-type(resolved-src)
+    }
+    let attrs = (src: resolved-src)
+    if mime != none {
+      attrs.insert("type", mime)
+    }
+    html.elem("source", attrs: attrs)
+  })
+
+  let video-attrs = (width: "100%")
+  if controls { video-attrs.insert("controls", "") }
+  if playsinline { video-attrs.insert("playsinline", "") }
+  if autoplay { video-attrs.insert("autoplay", "") }
+  if loop { video-attrs.insert("loop", "") }
+  if muted { video-attrs.insert("muted", "") }
+  if preload != none { video-attrs.insert("preload", preload) }
+  if poster != none { video-attrs.insert("poster", _to-media-url(poster)) }
+
+  let figure-attrs = _figure-attrs(
+    width: width,
+    float: float,
+    base-class: "video-box",
+    var-prefix: "video",
+  )
+  if not gallery {
+    figure-attrs.insert("data-gallery", "false")
+  }
+
+  figure(
+    kind: "video-box",
+    supplement: [Video],
+    numbering: "1",
+    caption: if caption != none { caption },
+    {
+      metadata(figure-attrs)
+      html.div(class: "video-frame")[
+        #html.elem("video", attrs: video-attrs)[
+          #for el in source-els { el }
+        ]
+      ]
+    },
+  )
+}
